@@ -44,6 +44,11 @@ _PARTY_SLOTS = 6
 _PK6 = 260                  # bytes read/parsed per party record
 _OPP_PK6 = 232              # min bytes needed to decode a record
 
+#: For a hunt that keeps walking and meets nothing: the bot cannot see why.
+NO_BATTLE_HINT = ("Player not moving? Check for a paused game, an open menu "
+                  "or a message box in Azahar. Moving? Check that this is "
+                  "tall grass and no Repel is active.")
+
 # NOTE: PKMN-NTR's pointer-anchor approach does NOT work on Azahar —
 # it relocates the battle pointer region non-uniformly, so the
 # OpponentPattern (literal, -0x10, or even gap-invariant) gets 0 hits
@@ -234,11 +239,11 @@ def _party_ranges(party_base_cfg) -> list[tuple[int, int]]:
     return list(_PARTY_SCAN_RANGES)
 
 
-def _scan_owned(ctx, lo, hi, player_ot):
-    """All checksum-valid PK6 in [lo,hi) whose OT == player_ot,
-    deduped by key, lowest address first."""
+def _scan_owners(ctx, lo, hi) -> dict:
+    """{OT name: [(addr, pkm), ...]} for all checksum-valid PK6 in
+    [lo,hi) with an owner, deduped by key, lowest address first."""
     CH = 0x20000
-    seen, out = set(), []
+    owners: dict = {}
     cur = lo
     while cur < hi and not ctx.should_stop():
         buf = _read_window(ctx, cur, min(CH, hi - cur))
@@ -246,13 +251,16 @@ def _scan_owned(ctx, lo, hi, player_ot):
             cur += CH
             continue
         for a, p in _all_valid(buf, cur, _species_max(ctx)):
-            if ((p.ot_name or "") == player_ot
-                    and p.encryption_key not in seen):
-                seen.add(p.encryption_key)
-                out.append((a, p))
+            if p.ot_name:
+                owners.setdefault(p.ot_name, {}).setdefault(
+                    p.encryption_key, (a, p))
         cur += CH - _OPP_PK6                  # overlap so none is split
-    out.sort(key=lambda ap: ap[0])
-    return out
+    return {ot: list(recs.values()) for ot, recs in owners.items()}
+
+
+def _scan_owned(ctx, lo, hi, player_ot):
+    """The records in [lo,hi) whose OT == player_ot."""
+    return _scan_owners(ctx, lo, hi).get(player_ot, [])
 
 
 _PARTY_SLOT_STRIDE = 260
@@ -336,7 +344,7 @@ def _refine_party(ctx, owned, *, contiguous: bool = True):
 
 
 def get_party(ctx, party_base_cfg, party_stride, player_ot,
-              *, contiguous: bool = True):
+              *, contiguous: bool = True, any_ot: bool = False):
     """The live party as a list of ParsedPokemon.
 
     The party is RE-DERIVED from content every call (a stride read
@@ -350,7 +358,11 @@ def get_party(ctx, party_base_cfg, party_stride, player_ot,
     cluster (slot-N-at-base+N*260) and drops stale battle-buffer
     ghosts. Use ``contiguous=False`` in soft-reset detection paths
     so a fresh gift mon (Lucario from Korrina) doesn't get hidden
-    when the game writes it to the live buffer first."""
+    when the game writes it to the live buffer first.
+
+    ``any_ot=True``: where nothing is owned by ``player_ot``, take the
+    commonest owner instead -- the configured name is wrong, the save is
+    not. The records say whose they are."""
     win = getattr(ctx, "_party_win", None)
     if win:
         owned = _scan_owned(ctx, win[0], win[1], player_ot)
@@ -359,7 +371,10 @@ def get_party(ctx, party_base_cfg, party_stride, player_ot,
         ctx._party_win = None                 # moved → relocate below
 
     for lo, hi in _party_ranges(party_base_cfg):
-        owned = _scan_owned(ctx, lo, hi, player_ot)
+        owners = _scan_owners(ctx, lo, hi)
+        owned = owners.get(player_ot)
+        if not owned and any_ot:
+            owned = max(owners.values(), key=len, default=None)
         if owned:
             a0 = owned[0][0]
             a1 = owned[-1][0]
@@ -368,7 +383,8 @@ def get_party(ctx, party_base_cfg, party_stride, player_ot,
             ctx._party_win = (max(lo, a0 - 0x400),
                               min(hi, a1 + _OPP_PK6 + 0x800))
             log.info(f"  party located @ {a0:#010x}..{a1:#010x} "
-                     f"({len(owned)} owned PK6, OT {player_ot!r}); "
+                     f"({len(owned)} owned PK6, OT "
+                     f"{owned[0][1].ot_name!r}); "
                      f"window {ctx._party_win[0]:#x}-"
                      f"{ctx._party_win[1]:#x}")
             return _refine_party(ctx, owned, contiguous=contiguous)
@@ -613,12 +629,19 @@ def gen7_trainer_ot(ctx) -> str | None:
 def _first_party(ctx, party_base, party_stride, player_ot):
     """The party at startup, and the OT it was found under.
 
-    A Gen 7 game can name its trainer itself: when config.yaml's name
-    finds nothing and the trainer block holds a different one, that is
-    tried before giving up. Either way the search is retried every poll.
+    config.yaml ships with someone else's name, so when that finds
+    nothing the game is asked: Gen 7 names its trainer in the trainer
+    block, and on Gen 6 the save's own Pokemon do.
     """
     game_ot = gen7_trainer_ot(ctx)
-    party = get_party(ctx, party_base, party_stride, player_ot)
+    party = get_party(ctx, party_base, party_stride, player_ot,
+                      any_ot=game_ot is None)
+    if party and party[0].ot_name != player_ot:
+        log.warning(f"  no Pokemon here belongs to {player_ot!r}, so going "
+                    f"by {party[0].ot_name!r}, the name most of them carry. "
+                    f"Put your in-game name in config.yaml "
+                    f"(soft_reset.trainer_name).")
+        player_ot = party[0].ot_name
     if not party and game_ot and game_ot != player_ot:
         log.warning(f"  no party under OT {player_ot!r}; the game's own "
                     f"trainer block says {game_ot!r}, so trying that. Set "
@@ -630,8 +653,8 @@ def _first_party(ctx, party_base, party_stride, player_ot):
         where = ", ".join(f"{lo:#010x}-{hi:#010x}"
                           for lo, hi in _party_ranges(party_base))
         log.warning(f"  no party found yet (OT {player_ot!r}; searched "
-                    f"{where}). Retried every poll; wild detection runs "
-                    f"either way.")
+                    f"{where}). It will be looked for again; wild detection "
+                    f"runs either way.")
     return party, player_ot
 
 

@@ -2311,6 +2311,8 @@ class _App(tk.Tk):
         # ── Log tab ─────────────────────────────────────────────────────────
         log_tab = tk.Frame(nb, bg=_PANEL)
         nb.add(log_tab, text="Log")
+        self._tabs, self._log_tab = nb, log_tab
+        self._error_shown = False
         log_hdr = tk.Frame(log_tab, bg=_PANEL)
         log_hdr.pack(fill="x", padx=10, pady=(8, 2))
         clear = tk.Button(log_hdr, text="Clear", command=self._clear_log,
@@ -2346,6 +2348,10 @@ class _App(tk.Tk):
             return []
 
     def _refresh_method_options(self):
+        # No game: nothing to offer yet, or one missed status poll. Listing
+        # methods anyway let a pick turn into Manual control unnoticed.
+        if not self._game_var.get():
+            return
         methods = self._current_methods()
         labels = [m.label for m in methods]
         self._method_cb.configure(values=labels)
@@ -2844,6 +2850,7 @@ class _App(tk.Tk):
             self._party.update_from_party([])
         except Exception:
             pass
+        self._error_shown = False
         self._bot.start(args)
         self._set_running(True)
         # Focus Azahar so keystrokes land there, not on the launcher
@@ -2932,6 +2939,11 @@ class _App(tk.Tk):
         ll = line.lower()
         if "error" in ll or "traceback" in ll or "exception" in ll:
             tag = "error"
+            # The Log opens behind "Recently seen", so a bot that said why
+            # it presses nothing still looked like one that said nothing.
+            if not self._error_shown:
+                self._error_shown = True
+                self._tabs.select(self._log_tab)
         elif "warning" in ll or "warn" in ll:
             tag = "warn"
         elif "target hit" in ll or "shiny" in ll:

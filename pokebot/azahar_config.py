@@ -452,6 +452,6 @@ def unusable_binds_message(profile: str,
             f"key the bot can press for {detail}. The bot presses "
             f"KEYBOARD keys, so Azahar ignores those presses. Fix: in "
             f"Azahar, Emulation > Configure > Controls, select a profile "
-            f"that uses the keyboard (a new profile starts on the keyboard "
-            f"defaults) or bind keyboard keys to those buttons, then start "
+            f"that uses the keyboard (click New, then Restore "
+            f"Defaults) or bind keyboard keys to those buttons, then start "
             f"the bot again.")

@@ -233,6 +233,16 @@ def test_on_target_stop_leaves_the_shiny_with_no_input_after_it(monkeypatch):
     assert after[-1] == "CircleRight"
 
 
+def test_wiggling_without_a_battle_says_what_to_check(monkeypatch, caplog):
+    """A paused game or an open menu looked like a hunt with no luck."""
+    monkeypatch.setattr(g7, "_QUIET_PAIRS", 4, raising=False)
+    run_world(monkeypatch, [Pk(10)])           # three wiggles to a battle
+    assert "no battle" not in caplog.text
+    monkeypatch.setattr(g7, "_QUIET_PAIRS", 3, raising=False)
+    run_world(monkeypatch, [])
+    assert "no battle" in caplog.text
+
+
 def test_a_shiny_is_caught_then_the_wiggle_goes_on(monkeypatch):
     ctx, reported = run_world(monkeypatch, [Pk(10), Pk(11, shiny=True), Pk(12)])
     ev = ctx.input.events

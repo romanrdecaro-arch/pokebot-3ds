@@ -96,6 +96,7 @@ def list_azahar_windows(title_substrings=("Azahar", "Citra")) -> list[dict]:
     try:
         import ctypes
         from ctypes import wintypes
+        from .azahar_recover import exe_of
     except Exception:
         return []
     user32 = ctypes.windll.user32
@@ -122,8 +123,12 @@ def list_azahar_windows(title_substrings=("Azahar", "Citra")) -> list[dict]:
                 and "pokebot" not in title.lower()):
             pid = wintypes.DWORD(0)
             user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-            out.append({"hwnd": int(hwnd), "pid": int(pid.value),
-                        "title": title})
+            # A browser tab or an Explorer folder can carry the name too,
+            # and Windows accepts keys posted to it without an error.
+            exe = (exe_of(pid.value) or "").rpartition("\\")[2].lower()
+            if not exe or any(s.lower() in exe for s in title_substrings):
+                out.append({"hwnd": int(hwnd), "pid": int(pid.value),
+                            "title": title})
         return True
 
     EnumProc = ctypes.WINFUNCTYPE(ctypes.c_bool,

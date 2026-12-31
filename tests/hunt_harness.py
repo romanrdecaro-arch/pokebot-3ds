@@ -149,6 +149,8 @@ def wire(monkeypatch, window):
     monkeypatch.setattr(encounter, "ensure_targets_dir", lambda: None)
     monkeypatch.setattr(encounter, "get_party",
                         lambda *a, **k: [])
+    monkeypatch.setattr(encounter, "_first_party",
+                        lambda ctx, base, stride, ot: ([], ot))
     monkeypatch.setattr(encounter, "broadcast_party", lambda ctx, p: set())
     monkeypatch.setattr(encounter, "_report_encounter",
                         lambda *a, **k: None)

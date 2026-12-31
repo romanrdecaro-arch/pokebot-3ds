@@ -306,11 +306,11 @@ def wired(monkeypatch):
     monkeypatch.setattr(se, "ensure_targets_dir", lambda: None)
     monkeypatch.setattr(sr, "focus_azahar", lambda: None)
 
-    def get_party(*a, **k):
+    def first_party(ctx, base, stride, ot):
         reported.party_reads += 1
-        return list(PARTY)
+        return list(PARTY), ot
 
-    monkeypatch.setattr(se, "get_party", get_party)
+    monkeypatch.setattr(se, "_first_party", first_party)
 
     class GameModules:
         """The module list the fake game itself reports."""

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
@@ -101,7 +102,7 @@ class FakeEvt:
 
 
 class Ctx:
-    rpc = None
+    rpc = overworld()
 
     def __init__(self):
         self.input = FakeInput()
@@ -142,6 +143,19 @@ def test_no_battle_at_all_is_nothing_to_flee(monkeypatch):
     ctx = Ctx()
     assert encounter._flee_watching_ram(ctx, "default", None, None, 5.0)
     assert ctx.input.events == []
+
+
+def test_a_copy_whose_battles_cannot_be_read_still_flees(monkeypatch, caplog):
+    """The addresses are the un-updated game's. Where they lead nowhere no
+    battle is ever seen, and that counted as nothing to flee: the hunt sat
+    in its first battle."""
+    monkeypatch.setattr(encounter, "_BATTLE_START_S", 0.05)
+    ctx = Ctx()
+    ctx.rpc, ctx.game = Memory(), SimpleNamespace(key="X-USA")
+    encounter._flee(ctx, "default", None, None,
+                    encounter.FleePlan.from_config({}))
+    assert ctx.input.events.count("TOUCH") == 1
+    assert "update installed" in caplog.text
 
 
 def test_a_failed_escape_touches_run_again(monkeypatch):

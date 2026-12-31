@@ -47,7 +47,8 @@ from ..azahar_recover import AzaharGone
 from ..bag7 import BAG, BALLS, read_bag
 from ..citra_rpc import RPCError
 from ..pk6_export import ensure_targets_dir
-from .observe import _report_encounter, foe_windows, scan_windows
+from .observe import (NO_BATTLE_HINT, _report_encounter, foe_windows,
+                      scan_windows)
 from .soft_reset import _focus_if_needed
 
 log = logging.getLogger(__name__)
@@ -84,6 +85,9 @@ _HEAP = (0x08000000, 0x40000000)
 #: How far (world units) the wiggle may wander from home before a push
 #: brings it back. One 0.08 s push at ~10x emulation is ~150 units.
 _ANCHOR_TOL = 30.0
+#: Wiggles with no battle before the log says what to check: about a
+#: minute. In 7,217 battles at ~10x the longest wait was 4 s.
+_QUIET_PAIRS = 300
 
 
 @dataclass(frozen=True)
@@ -457,7 +461,7 @@ def _run(ctx) -> None:
     elif plan.tick != "auto":
         log.info(f"  drift fix: {plan.tick[6:]} for {plan.hold * 500:.0f} ms "
                  f"every {plan.tick_every} pairs (gen7_tick)")
-    tally, pairs = Tally(), 0
+    tally, pairs, quiet = Tally(), 0, 0
     while not ctx.should_stop():
         pairs += 1
         if plan.tick not in ("auto", "off") and pairs % plan.tick_every == 0:
@@ -471,9 +475,14 @@ def _run(ctx) -> None:
         except (RPCError, OSError):
             continue
         if not in_battle:
+            quiet += 1
+            if quiet % _QUIET_PAIRS == 0:
+                log.warning(f"  no battle in {quiet} wiggles. "
+                            f"{NO_BATTLE_HINT}")
             if anchor:
                 anchor.correct(ctx, plan.hold)
             continue
+        quiet = 0
         if anchor:
             anchor.samples.clear()
 

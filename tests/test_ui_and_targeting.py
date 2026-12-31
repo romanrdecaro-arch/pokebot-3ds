@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -117,6 +118,36 @@ def test_no_windows_returns_zero(monkeypatch) -> None:
     assert pu.find_azahar_hwnd() == 0
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows window list")
+def test_a_browser_tab_or_folder_is_not_an_emulator(
+        tk_session, monkeypatch) -> None:
+    """Azahar's GitHub page says "based on Citra", and Explorer titles a
+    folder by its name. Windows accepts keys posted to either, so a bot
+    that picked one pressed nothing in the game and logged no error."""
+    import tkinter as tk
+    from pokebot import azahar_recover
+
+    title = "Azahar - File Explorer"
+    top = tk.Toplevel(tk_session)
+    try:
+        top.title(title)
+        top.geometry("200x100+-4000+-4000")      # visible, but off screen
+        top.update()
+
+        def listed():
+            return title in [w["title"] for w in pu.list_azahar_windows()]
+
+        assert not listed()                      # this is python.exe's
+        for exe, wanted in ((r"C:\Azahar\azahar.exe", True),
+                            (r"C:\Citra\citra-qt.exe", True),
+                            (None, True),          # Windows would not say
+                            (r"C:\Azahar\chrome.exe", False)):
+            monkeypatch.setattr(azahar_recover, "exe_of", lambda pid: exe)
+            assert listed() is wanted, exe
+    finally:
+        top.destroy()
+
+
 # --------------------------------------------------------------------
 # Click delivery — the bot must not run off with the user's pointer
 # --------------------------------------------------------------------
@@ -191,6 +222,69 @@ def test_post_mode_emits_no_pointer_movement(tk_root) -> None:
     pt = wintypes.POINT()
     user32.GetCursorPos(ctypes.byref(pt))
     assert (pt.x, pt.y) == (200, 200)
+
+
+# --------------------------------------------------------------------
+# A bot that presses nothing must not look like one that is hunting
+# --------------------------------------------------------------------
+
+class _Var:
+    """tk.StringVar's get/set, with no Tk behind it."""
+    value = ""
+
+    def get(self):
+        return self.value
+
+    def set(self, value):
+        self.value = value
+
+
+@pytest.mark.parametrize("key, pick", [
+    ("USUM-USA-1.2", "Random encounters (wiggle in place)"),
+    ("CRYSTAL-USA", "Random encounters (horizontal)"),
+])
+def test_losing_sight_of_the_game_keeps_the_picked_method(
+        launcher_mod, key, pick) -> None:
+    """One missed status poll reads as "no game". It used to turn the
+    pick into Manual control, which presses nothing."""
+    from pokebot.games import methods_for
+
+    game, method, offered = _Var(), _Var(), []
+    app = SimpleNamespace(
+        _game_var=game, _method_var=method,
+        _method_cb=SimpleNamespace(
+            configure=lambda values: offered.append(values)),
+        _current_methods=lambda: methods_for(game.get()),
+        _refresh_sr_target_options=lambda: None,
+        _on_method_change=lambda: None)
+
+    def poll(seen):
+        game.set(seen)
+        launcher_mod._App._refresh_method_options(app)
+
+    poll("")
+    assert not offered, "a method was offered before the game was known"
+    poll(key)
+    assert pick in offered[-1]
+    method.set(pick)
+    poll("")
+    poll(key)
+    assert method.get() == pick
+
+
+def test_the_first_error_of_a_run_opens_the_log_tab(launcher_mod) -> None:
+    """Errors went to a tab behind the one on screen."""
+    opened: list = []
+    app = SimpleNamespace(
+        _error_shown=False, _log=lambda text, tag: None, _log_tab="log",
+        _tabs=SimpleNamespace(select=opened.append))
+    say = lambda line: launcher_mod._App._handle_bot_line(app, line)
+    say("INFO Walking")
+    say("WARNING stall #1")
+    assert opened == []
+    say("ERROR no window")
+    say("ERROR again")
+    assert opened == ["log"], "it must open once, not on every error"
 
 
 # --------------------------------------------------------------------

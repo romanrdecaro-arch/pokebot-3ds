@@ -34,11 +34,13 @@ strict — that turns ~1 spurious stop per 200 encounters into 1 per
 from __future__ import annotations
 
 import logging
+import time
 
 from .. import gen2
 from ..crystal import (CrystalSession, BATTLE_NONE, BATTLE_WILD,
                        BATTLE_TRAINER, GB_ENEMY_DVS)
 from ..games import GB_VC_SCAN_RANGES
+from .observe import NO_BATTLE_HINT
 
 log = logging.getLogger(__name__)
 
@@ -62,6 +64,13 @@ _ENEMY_REGION_HI = 0xD22E
 
 _POLL_S = 0.25
 
+#: Still in the battle this long after RUN: it did not work. Longer than
+#: the fade back to the overworld, where these presses would walk.
+_FLEE_AGAIN_S = 5.0
+
+#: Steps with no battle before the log says what to check, about a minute.
+_QUIET_STEPS = 200
+
 
 def _shiny_candidates(buf: bytes) -> list:
     """Every offset in the opponent region that reads as a shiny DV word."""
@@ -76,9 +85,10 @@ def _shiny_candidates(buf: bytes) -> list:
 def _flee(ctx, settle: float) -> None:
     """Select RUN from the Gen 2 battle menu and clear the text.
 
-    The opening A clears the "Wild POKEMON appeared!" text so the
+    The opening B clears the "Wild POKEMON appeared!" text so the
     command menu is actually on screen; without it the d-pad presses
-    land on the message box and do nothing. Then the menu is a 2x2 grid
+    land on the message box and do nothing. (An A would do that too, but
+    picks FIGHT when the menu is already up.) Then the menu is a 2x2 grid
     with the cursor starting on FIGHT:
 
         FIGHT  PKMN
@@ -88,7 +98,7 @@ def _flee(ctx, settle: float) -> None:
     which is a small mercy — this needs no mouse at all.
     """
     ctx._stop_evt.wait(settle)
-    for button in ("A", "DpadDown", "DpadRight", "A"):
+    for button in ("B", "DpadDown", "DpadRight", "A"):
         if ctx.should_stop():
             return
         ctx.input.tap(button, hold_s=0.06)
@@ -151,14 +161,16 @@ def run(ctx) -> None:
                             wram_base=f"{base:#010x}", movement=movement)
 
     encounters = 0
-    step = 0
-    last_mode = session.battle_mode()
+    step = quiet = 0
+    last_mode = BATTLE_NONE         # a battle already on screen is judged too
+    fled_at = 0.0
 
     while not ctx.should_stop():
         mode = session.battle_mode()
 
         if mode == BATTLE_WILD and last_mode != BATTLE_WILD:
             encounters += 1
+            quiet = 0
             enemy = session.enemy()
             region = session._read(
                 _ENEMY_REGION_LO, _ENEMY_REGION_HI - _ENEMY_REGION_LO)
@@ -199,8 +211,15 @@ def run(ctx) -> None:
                 return
 
             _flee(ctx, flee_settle)
+            fled_at = time.monotonic()
             last_mode = session.battle_mode()
             continue
+
+        if mode == BATTLE_WILD and time.monotonic() - fled_at > _FLEE_AGAIN_S:
+            # "Can't escape!", or the menu was not up yet
+            log.info("  still in the battle; trying RUN again")
+            _flee(ctx, flee_settle)
+            fled_at = time.monotonic()
 
         if mode == BATTLE_TRAINER:
             if last_mode != BATTLE_TRAINER:
@@ -215,6 +234,9 @@ def run(ctx) -> None:
             ctx.input.tap(step_a if step % 2 == 0 else step_b,
                           hold_s=walk_hold)
             step += 1
+            quiet += 1
+            if quiet % _QUIET_STEPS == 0:
+                log.warning(f"  no battle in {quiet} steps. {NO_BATTLE_HINT}")
 
         last_mode = mode
         ctx._stop_evt.wait(_POLL_S)

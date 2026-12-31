@@ -52,7 +52,7 @@ from ..pk6_export import ensure_targets_dir, save_target_pk6
 from ..platform_utils import focus_azahar
 from ..xy_starter_screen import LOADING, STARTER_INDEX, focused_starter
 from .observe import (get_party, broadcast_party, quick_get_party,
-                       scan_nonparty, _report_encounter)
+                       scan_nonparty, _first_party, _report_encounter)
 
 log = logging.getLogger(__name__)
 
@@ -535,6 +535,7 @@ def _run_snorlax(ctx, cfg):
     except Exception:
         pass
 
+    player_ot = _first_party(ctx, party_base, party_stride, player_ot)[1]
     attempt = 0
     while not ctx.should_stop():
         attempt += 1
@@ -976,9 +977,10 @@ def _run_starters(ctx, cfg):
                 return
             log.error(f"  nothing reached the party in "
                       f"{receive_timeout:.0f}s of A presses. Either the "
-                      f"save is not at {starter_spot(ctx.game.key)}, or "
-                      f"Azahar is not receiving input — run "
-                      f"scripts/test_input.py to tell those apart.")
+                      f"save is not at {starter_spot(ctx.game.key)}, your "
+                      f"in-game name is not {player_ot!r} (Trainer name in "
+                      f"the launcher), or Azahar is not receiving input — "
+                      f"run scripts/test_input.py to check that.")
             ctx.dashboard.broadcast(
                 "read_failure", attempt=attempt,
                 reason="no starter received from A presses")

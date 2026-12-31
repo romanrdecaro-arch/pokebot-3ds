@@ -71,8 +71,8 @@ from ..citra_rpc import RPCError
 from ..pk6_export import ensure_targets_dir
 from .foe_watch import FoeWatch
 from .gen7_encounter import Modules, WigglePlan
-from .observe import (_report_encounter, broadcast_party, foe_windows,
-                      get_party, pick_opponent, read_pk6_at, scan_windows)
+from .observe import (_first_party, _report_encounter, broadcast_party,
+                      foe_windows, pick_opponent, read_pk6_at, scan_windows)
 from .soft_reset import (_PRE_RESET_QUIET_S, _PRESS_HOLD_FLOOR,
                          _PRESS_HOLD_S, _RELOAD_READ_GRACE_S,
                          _RESET_COOLDOWN_S, _focus_if_needed, _note_path)
@@ -510,8 +510,8 @@ def _start(ctx, cfg: dict, plan: StaticPlan) -> Hunt | None:
     # Once, not every attempt. A reset reloads the same save, so the
     # team never changes -- and re-reading it cost the old loop over a
     # second of idle A per attempt.
-    party = get_party(ctx, o.party_base, o.party_stride or 484,
-                      cfg.get("trainer_name", DEFAULT_OT_NAME))
+    party, _ = _first_party(ctx, o.party_base, o.party_stride or 484,
+                            cfg.get("trainer_name", DEFAULT_OT_NAME))
     party_keys = broadcast_party(ctx, party)
 
     # Whatever is in the foe windows now predates the hunt.

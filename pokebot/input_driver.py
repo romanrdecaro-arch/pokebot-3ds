@@ -107,8 +107,8 @@ class InputDriver:
         self._held_keys: set = set()
         self._held_vks: set = set()
         if not PYNPUT_OK:
-            log.warning("pynput not available -- input driver in DRY-RUN mode. "
-                        "Install with: pip install pynput")
+            log.error("pynput not available -- input driver in DRY-RUN mode. "
+                      "Install with: pip install pynput")
 
     def close(self):
         """Release anything still held down.
@@ -228,8 +228,8 @@ class InputDriver:
         if self._azahar_hwnd:
             return False
         if not self._postmsg_warned:
-            log.warning("No Azahar window -- pressing NOTHING rather than "
-                        "typing into whatever window has focus.")
+            log.error("No Azahar window -- pressing NOTHING rather than "
+                      "typing into whatever window has focus.")
             self._postmsg_warned = True
         return True
 

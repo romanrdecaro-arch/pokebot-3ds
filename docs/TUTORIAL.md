@@ -1,153 +1,262 @@
-# Tutorial — Soft-resetting a starter with pokebot-3ds
+# Tutorial: your first shiny hunt
 
-This walks through hunting a shiny (or otherwise specific) starter
-Pokémon from start to finish. The example uses Pokémon X / Y, but
-the launcher flow is identical for every supported Gen 6/7 game.
+This page gets a **random-encounter hunt** running in X, Y, Sun, Moon,
+Ultra Sun or Ultra Moon. The bot walks in tall grass, runs from every
+Pokémon that isn't shiny, and catches the shiny or stops so you can.
 
-> **Time commitment.** Shiny rates are 1/4096 in Gen 6/7 (≈1/683 with
-> the Shiny Charm). Plan for a multi-hour hunt at minimum.
+**Already set up, but the bot just stands there?** Go to
+[The bot does nothing](#the-bot-does-nothing).
 
-## What you'll need
+Omega Ruby and Alpha Sapphire have no random-encounter hunt; see
+[their section](#omega-ruby--alpha-sapphire).
 
-- [Azahar](https://github.com/azahar-emu/azahar) installed and configured.
-- A Gen 6/7 Pokémon ROM you legally own, loaded in Azahar.
-- This repo cloned. `python launcher.py` (or double-click
-  `pokebot-3ds.bat` on Windows).
-- Python 3.10+. See [Requirements](../README.md#requirements) for the
-  full software and hardware list.
+Other hunts: [X/Y starters](#x--y-starters-soft-reset) ·
+[Snorlax and Lapras](#snorlax-and-lapras-in-x--y) ·
+[gift Pokémon](#gifts-mode-any-gift-pokémon-soft-reset) ·
+[Sweet Scent hordes](#sweet-scent-mode-horde-shiny-hunting) ·
+[fishing](#fishing-mode) · [Rock Smash](#rock-smash-mode) ·
+[Noibat](#noibat-mode-shaking-spot-soft-reset) ·
+[more for Sun/Moon and the Ultra games](#sun--moon--ultra-sun--ultra-moon)
 
-## Step 1 — One-time setup in Azahar
+> Shiny odds are 1 in 4096, or 3 in 4096 with the Shiny Charm. Expect a
+> hunt to take hours.
 
-Open Azahar and verify:
+## 1. Install
 
-- *Emulation → Configure → Debug → Enable RPC server* is **on**.
-  This is **off by default on a fresh install** and is the single
-  most common reason the launcher says Azahar is not detected while
-  the window is plainly open. If the checkbox is greyed out, close
-  the running game first, tick it, then reload the ROM.
-- Screen layout: whatever you like. The bot reads Azahar's own
-  `layout_option` so its touches (RUN, BAG, POKÉ BALLS) land correctly
-  in any layout — you no longer have to match a setting by hand, and a
-  mismatch used to make catching silently do nothing.
-- *Emulation → Configure → Debug* — make sure **GDB stub is OFF**
-  (`Use GDB stub` unchecked). With it on, the emulator silently waits
-  for a debugger and the bot's RPC requests get ignored.
+1. Install [Python](https://www.python.org/downloads/) 3.10 or newer.
+2. Install [Azahar](https://github.com/azahar-emu/azahar/releases) and
+   check that your game runs in it.
+3. Download
+   [pokebot-3ds.zip](https://github.com/romanrdecaro-arch/pokebot-3ds/releases/latest/download/pokebot-3ds.zip)
+   and extract it to a folder it can stay in, such as `C:\pokebot-3ds`.
+4. Open that folder and double-click `pokebot-3ds.bat`. The first start
+   installs two small Python packages, so it needs the internet.
 
-Boot your game once to the title screen so Azahar registers it.
+On macOS or Linux, run `python3 launcher.py` instead. Azahar has to stay
+the focused window there, and X/Y hunts can't run from battles: their RUN
+click only works on Windows.
 
-## Step 2 — Offsets: nothing to do
+## 2. Set up Azahar
 
-The RAM addresses the bot reads ship with it for every supported game
-(X/Y, OR/AS, S/M, US/UM), so there is nothing to find. You do **not**
-need PKHeX, PKHeX-Plugins or LiveHeX to hunt. Open the launcher, check
-that the sidebar's `AZAHAR STATUS` line is green and names your game
-(*"Detected: X (USA)"* or similar), and go on to Step 3.
+Do this with no game running (*Emulation → Stop*).
 
-> PKHeX + LiveHeX is an optional extra for viewing and editing your
-> boxes and trainer data while the game runs. Nothing in this tutorial
-> needs it; if you want it anyway, see
-> [LIVEHEX_SETUP.md](LIVEHEX_SETUP.md).
+| Where | What to set |
+|---|---|
+| *Emulation → Configure… → General → **Debug** tab* | Tick **Enable RPC server**. It's off on a fresh install, and greyed out while a game is running. |
+| Same tab | Leave **Enable GDB Stub** unticked. |
+| The **General** tab next to it | Leave **Pause emulation when in background** unticked. |
+| *Emulation → Configure… → Controls → **Input** tab* | Choose a **Profile** that uses the keyboard (see below). |
+| *View → Screen Layout* (X/Y only) | **Default**, **Large Screen** or **Side by Side**. In the other layouts the bot clicks the wrong spot. |
+| How you start Azahar | Normally. With *Run as administrator*, Windows blocks the bot's key presses. |
 
-## Step 3 — Save in the right spot
+**If you play with a controller**, make a keyboard profile for the bot.
+It presses keyboard keys, and a controller profile ignores them.
 
-Walk your character to **one tile south of the Pokéball table** in
-Aquacorde Town (the X/Y starter scene). The screenshot in the project
-README shows the position: facing north, with the table directly above
-you and the lampposts on either side.
+1. On the **Input** tab, click **New** and name the profile, for example
+   `bot`.
+2. Click **Restore Defaults**. A new profile starts as a copy of the
+   current one, so this is the step that puts the keyboard keys in.
+3. Click **OK**.
 
-**Save the game** before going any further. Every soft-reset returns
-you to this exact spot.
+Your controller profile stays in the list; switch back to it when you
+want to play. A keyboard profile with your own keys works too, because
+the bot reads the keys from Azahar each time you press Start.
 
-> **Why this exact tile?** The bot's input sequence assumes you start
-> here. If you save somewhere else, the "press Left → mash A" steps
-> won't line up and the cursor won't end up on the right Pokéball.
+Then load your game. Raising the speed (*Configure… → General → Emulation
+Speed*) makes hunts much faster; they were tuned at about 600%.
 
-For the other games supported by the bot, save in front of the
-relevant Pokéball / professor:
+> The bot has only been tested on games with **no update installed**.
+> With an updated X or Y, watch the first battle: if the bot doesn't run
+> from it, see [The bot does nothing](#the-bot-does-nothing).
 
-| Game        | Save position                                              |
-|-------------|------------------------------------------------------------|
-| **X / Y**   | Aquacorde Town, one tile south of the table                |
-| **OR / AS** | In front of Brendan/May's truck (Tierno-style scene)       |
-| **S / M**   | Iki Town, in front of Hala's table                          |
-| **US / UM** | Same as S/M (Iki Town, Hala's stage)                        |
+## 3. X and Y: enter your trainer name
 
-> Game-specific input sequences for ORAS/SM/USUM aren't fully wired
-> yet — the bot will fall back to a generic "mash A" loop for those.
-> X/Y has the full sequence implemented and is the recommended hunt.
+The bot finds your party by your trainer name, and `config.yaml` comes
+with someone else's in it. Random encounters can work yours out from the
+save, but set it anyway. Open `config.yaml` in the pokebot-3ds folder
+with Notepad, search for `trainer_name:` and replace the name there with
+yours, exactly as the game shows it:
 
-## Step 4 — Pick what to hunt in the launcher
-
-In the launcher sidebar:
-
-1. **GAME** — auto-filled from Azahar detection. Override only if you
-   need to.
-2. **METHOD** — set to **Starters**.
-3. **STARTER** — pick the one you want to hunt:
-   - X / Y: `chespin` / `fennekin` / `froakie`
-   - OR / AS: `treecko` / `torchic` / `mudkip`
-   - S / M / US / UM: `rowlet` / `litten` / `popplio`
-4. **TARGET FILTER** — pick the criteria a candidate must meet to
-   count as a hit:
-   - `Shiny only` — most common; bot resets until shiny.
-   - `Perfect IVs (6×31)` / `5+ perfect IVs` — IV breeders.
-   - `Shiny + 4+ perfect IVs` — combine the two.
-   - `Any (first match)` — useful for testing the loop.
-   - `From config.yaml` — fall back to whatever's in the YAML target
-     block.
-
-## Step 5 — Click Start
-
-Press **▶ Start Bot**. The status pill in the header turns green
-("running").
-
-What you'll see:
-
-- The **Recently Seen** tab in the right pane fills with each
-  candidate the bot evaluates — sprite, level, PID, Shiny Value,
-  ability, nature, color-coded IVs, Hidden Power.
-- The **Log** tab shows raw bot activity (resets, attempts, errors).
-- A shiny hit gets a gold border around the row, a one-line
-  `TARGET!` log entry, and the bot stops automatically.
-
-The bot does this on every attempt (X / Y):
-
-1. Hold **DpadLeft** for the whole attempt and press **A** fast
-   (~33 presses a second).
-2. Check the party every 0.15 s, and stop pressing the moment a starter
-   lands in it.
-3. Decrypt it and check it against the filter.
-4. If it matches: stop and let you take over. Otherwise: send
-   **L+R+Start** (soft reset) and keep pressing A straight through the
-   boot into the next attempt.
-
-Nothing is timed or counted, so a cutscene that runs longer or shorter
-(a different region, say) only means a few more or fewer presses.
-
-Because Left is held, you get the starter at the **left end** of the row
-(Chespin in X / Y). To get a different one, set `soft_reset.hold_button`
-in `config.yaml`: `DpadRight` for the right end (Froakie), or `""` for
-no hold, which takes the one under the starting cursor (Fennekin). The
-**STARTER** picker only checks what arrived.
-
-> **You can keep using your PC.** Keys are posted straight to Azahar's
-> window, so it does not have to be in front. Two things do block
-> them, and the bot's log says so if either applies: an Azahar input
-> profile mapped to a controller instead of the keyboard, and Azahar
-> running as administrator when the bot is not.
-
-## Step 6 — When the bot stops
-
-A target hit looks like this in the Log tab:
-
-```
-[INFO] TARGET! attempt 1437: SHINY | Adamant | IVs 175 | 4×31
+```yaml
+  trainer_name: "Red"
 ```
 
-The bot has stopped sending inputs and you're at whatever screen the
-game was on when slot 0 finished writing — usually the "What will
-you nickname [STARTER]?" prompt. From here it's all manual:
-nickname, walk to your house, save.
+Keep the two spaces in front and the quotes; capital letters count. Save
+the file. The bot reads it each time you press Start.
+
+If you skip this, random encounters go by the name most Pokémon in your
+save carry, which is wrong if most of them were traded to you.
+
+## 4. Stand in the grass
+
+Walk into **tall grass**, onto a tile with more grass on both sides: left
+and right, or above and below if you'll use *Vertical*. Then check that:
+
+- no menu, text box or battle is open;
+- the first Pokémon in your party is healthy, in case running fails;
+- no Repel is active;
+- you have saved. The bot never saves for you;
+- **X/Y:** nothing covers Azahar's lower screen. The bot runs from
+  battles by clicking RUN with your real mouse pointer, so the pointer
+  jumps there and back in every battle.
+
+## 5. Set up the launcher
+
+![The launcher, with the fields below numbered](launcher.png)
+
+*Taken with Azahar closed. Yours should say "Azahar + game ready".*
+
+| | Field | What to choose |
+|---|---|---|
+| 1 | **Status** | It must say **Azahar + game ready** and name your game. If it doesn't, see [The bot does nothing](#the-bot-does-nothing). |
+| 2 | **Emulator window** | Leave it on *Auto* unless several Azahar windows are open. |
+| 3 | **Method** | It starts on *Manual control*, which presses nothing. X/Y: **Random encounters**. Sun/Moon and the Ultra games: **Random encounters (wiggle in place)**, or **(wiggle Up/Down)** if the grass only runs that way. |
+| 4 | **Movement** | X/Y: *Horizontal* or *Vertical*, to match the grass. The other games show **Drift fix** instead: leave it on *Auto (hold the spot)*. |
+| 5 | **Target filter** | **Shiny only**. *Any (first match)* throws a ball at the first Pokémon it meets. |
+| 6 | **Start Bot** | Azahar comes to the front and your character should start moving within a few seconds. |
+| 7 | **Log** | Open this tab to see what the bot is doing. |
+
+*Battle wait before flee* has no effect in X/Y: the bot reads from memory
+when the battle menu is up.
+
+## 6. Check the Log tab
+
+In X/Y, a working hunt looks like this. The time and module name at the
+start of each line are left out, and … stands for values that vary.
+
+```
+Starting mode: encounter
+Mode: shiny hunt — random encounters (idle=walk, movement=horizontal, …)
+  party located @ 0x08ce1cf8… (1 owned PK6, OT 'Red'); …
+  baseline: 0 pre-existing non-party PK6 ignored. Walking…
+  encounter: 1 new wild (single)
+WILD (new-key) @… #659  ~Lv3 M …
+  flee: command menu up -> touch RUN @ (0.500,0.920) … -> sent
+  flee: battle over after …s
+```
+
+`party located` should name your trainer. If the next line says
+`no Pokemon here belongs to …, so going by …`, go back to
+[step 3](#3-x-and-y-enter-your-trainer-name).
+
+In Sun/Moon and the Ultra games:
+
+```
+Starting mode: gen7_encounter
+Mode: Gen 7 random encounters (wiggle in place)
+  wiggling 80 ms Left / Right in place; … A shiny is caught.
+  … Poke Ball(s) in the bag
+  holding the spot at x=… z=… (+-30)
+WILD (gen7 wiggle) @… #761 Bounsweet ~Lv16 F …
+  ran from it in …s; wiggling again
+```
+
+Every Pokémon the bot meets also gets a row in **Recently seen**.
+
+These look like problems but are normal:
+
+- `offsets are NOT verified`, and the `[✗]` in front of the game's name;
+- an empty **Party** strip in Sun/Moon and the Ultra games during this
+  hunt.
+
+## 7. When a shiny appears
+
+By default the bot throws a ball at it and goes on hunting. Choose what
+should happen **before** you leave it alone:
+
+- **X/Y:** it throws **one** ball, the first in your Poké Balls pocket,
+  and assumes that worked. Put a Master Ball there. If another ball
+  fails, the bot **runs from the shiny** about a minute later.
+- **Sun/Moon and the Ultra games:** it throws the ball on the **Y**
+  button, up to 25 times, and stops with the battle open if none works.
+- **Catch it yourself**, the safest choice without a Master Ball: in
+  `config.yaml`, search for `What happens when the hunt finds its target`
+  and change the `on_target: catch` below it to `on_target: stop`. The
+  Log then ends with `Bot STOPPED` and the battle stays open.
+
+X/Y grass can also hold a horde of five. No ball can be thrown until four
+of them are beaten, so only `on_target: stop` keeps a shiny there.
+
+The Pokémon's data file goes to the `targets` folder either way. Nothing
+is kept in the game until you **save in the game yourself**.
+
+## The bot does nothing
+
+Look at the launcher's **Status** card first, then for these messages in
+the **Log** tab.
+
+| You see | Why | Fix |
+|---|---|---|
+| **Azahar not detected** | Azahar isn't open. | Start it and load your game. |
+| **Azahar up, RPC server off**, or `Azahar RPC at 127.0.0.1:45987 did not respond` | The RPC server is off, or no game is loaded: it only runs while a game does. | [Step 2](#2-set-up-azahar), then load your game. Azahar doesn't need a restart. |
+| **Azahar running**, *No game loaded* | The bot doesn't know the loaded game. Japanese copies aren't on its list. | Load a supported game. |
+| `Mode: manual control` | **Method** was left on *Manual control*, which presses nothing. | Stop, pick *Random encounters*, start again. |
+| `Azahar's active input profile '…' has no keyboard key the bot can press`, then `Not starting …` | Azahar is set to a controller. | [Step 2](#2-set-up-azahar): **New**, **Restore Defaults**, **OK**. |
+| `Windows refused the bot's keypress: Azahar is running as administrator` | Windows blocks key presses sent to a program with higher rights. | Start Azahar normally. If it still happens, untick *Run this program as an administrator* in its Properties → Compatibility. |
+| X/Y: a step now and then or none at all, and no `party located` line | Older versions of the bot search the game's memory before every step when the trainer name isn't yours. | [Update the bot](../README.md#updating), and see [step 3](#3-x-and-y-enter-your-trainer-name). |
+| `Focusing Azahar window: … title='…'` names the wrong window | Several Azahar windows are open. | Pick your game under **Emulator window**. |
+| `No Azahar window -- pressing NOTHING` | Azahar was closed or crashed. | Start it, load your game, start the bot again. |
+| `no encounter for 60s (stall #1) - recovering` | You're not in tall grass, a Repel is active or a menu is open. In X/Y, the RUN click may have missed. | [Step 4](#4-stand-in-the-grass). X/Y: check the screen layout in [step 2](#2-set-up-azahar), and that nothing covers the lower screen. |
+| X/Y: `flee: cannot read battles in this copy of the game` | Probably because a game update is installed. The bot falls back to a timed RUN click. | If it stays in the battle, [report it](#still-stuck) with your game's update version. |
+| `flee: … -> FAILED (touch unavailable)` | The RUN click couldn't be sent: Azahar's window is gone, or you're on macOS or Linux. | Keep Azahar open. On macOS or Linux, X/Y's wild-encounter hunts don't work. |
+| `pynput not available -- input driver in DRY-RUN mode` | A Python package is missing, so the bot only watches. | Run `py -3 -m pip install pynput`, then restart the launcher. |
+| X/Y: the character turns from side to side but doesn't step | The key presses may be too short for your emulation speed. | Raise the speed ([step 2](#2-set-up-azahar)), or try `walk_hold: 0.25` instead of `0.10` in `config.yaml`. |
+
+None of these? Click into Azahar and hold the key for Left: **F** in X/Y,
+**←** in the other games, unless you changed them. (The Log's
+`Active binds:` line lists the keys the bot uses.) If your character
+doesn't walk, the input profile is the problem: go back to
+[step 2](#2-set-up-azahar).
+
+### Still stuck?
+
+[Open an issue](https://github.com/romanrdecaro-arch/pokebot-3ds/issues)
+with your game, its region and update version, your Azahar version, and
+the Log from `Waiting for Azahar/Citra RPC...` down (it's also in
+`logs/bot.log`). The log contains your Windows user name and your trainer
+name, so take those out first.
+
+## Other hunts
+
+Steps 1 to 3 above apply to these too. The soft-reset and gift hunts also
+show your trainer name in the launcher, under **Trainer name (OT)**; check
+that it's right there.
+
+## X / Y starters (soft reset)
+
+1. In Aquacorde Town, before you choose a starter and with an **empty
+   party**, stand where **walking left** starts the scene at the table.
+   **Save there.** Every reset returns to that save.
+2. In the launcher, set **Method** to *Soft reset*, **Soft-reset target**
+   to *Starters* and **Target filter** to *Shiny only*, and check
+   **Trainer name (OT)**.
+3. Press **▶ Start Bot**.
+
+Each attempt holds Left and presses A until a starter is in the party,
+checks it, and soft-resets (L+R+Start) if it isn't a match. **Recently
+seen** gets a row per attempt. When one matches, the Log says:
+
+```
+  TARGET — attempt #1437: SHINY | Adamant | IVs 112
+  Bot STOPPED — it's in your party. Go SAVE!
+```
+
+The bot has stopped pressing by then. Finish the nickname screen
+yourself, then save.
+
+**Which starter?** The left one (Chespin), unless you choose: in
+`config.yaml`, change `# starter: chespin` to `starter: froakie` (or
+`fennekin`), without the `#`. The bot then moves the cursor to it. A shiny
+of any of the three stops the hunt.
+
+- `Your party already has a Pokemon`: the save isn't from before the
+  choice.
+- `nothing reached the party in 180s of A presses`: walking left from
+  your save doesn't start the scene, **Trainer name (OT)** is wrong, or
+  Azahar isn't getting the keys (see
+  [The bot does nothing](#the-bot-does-nothing)). If the scene is in
+  another direction, set `hold_button` under `soft_reset:` in
+  `config.yaml`, for example to `DpadUp`.
 
 ## Omega Ruby / Alpha Sapphire
 
@@ -158,7 +267,8 @@ on.
 1. Stand **in front of the Pokémon, facing it**, with the encounter
    not yet started.
 2. **SAVE there.**
-3. Launcher: the only method on offer for ORAS.
+3. Launcher: the only method on offer for ORAS. Check that **Trainer
+   name (OT)** is your in-game name.
 
 The loop:
 
@@ -189,30 +299,24 @@ sweeps, 20).
 
 ## Sun / Moon / Ultra Sun / Ultra Moon
 
-Gen 7 has **Manual control**, and Ultra Sun / Ultra Moon also have a
-**starter soft reset** (below). In Manual control the bot sends no
-inputs. You play normally while it watches memory:
+All four games have the random-encounter hunt from the top of this page,
+and **Manual control**. Ultra Sun and Ultra Moon also have hunts for
+starters (below), gifts, static Pokémon, Ultra Beasts, eggs, fishing and
+wormholes. For most of them the launcher says where to stand and save
+once you pick the method; see also [Modes](../README.md#modes).
+
+In Manual control the bot sends no inputs. You play normally while it
+watches memory:
 
 - **Party strip:** your team, read from the save block.
-- **Recently Seen:** every wild Pokémon as its battle starts, **and
+- **Recently seen:** every wild Pokémon as its battle starts, **and
   every SOS ally** as it answers a call, with IVs, nature and whether
   it is shiny. A shiny's file goes to `targets/` as a `.pk7`.
 
-There is nothing to set up: load the game in Azahar, pick Manual
-control, press Start.
-
-**First run on Azahar:** the Gen 7 addresses come from real-hardware
-tools (PKHeX-Plugins and PKMN-NTR) and have not been confirmed on
-Azahar yet. The first lines of the log say whether they line up:
-
-- `trainer block @0x...: OT 'Roman', ID No. 123456` — compare the ID
-  with your trainer card. If it matches, the addresses are right.
-- `holds no readable name` — Azahar keeps this game's memory somewhere
-  else. Paste the log.
-
-The party is found by your trainer name (`soft_reset.trainer_name` in
-config.yaml). If that does not match the game, the bot tries the name
-in the game's own trainer block instead, and says so.
+The Log names the trainer it found: `trainer block @0x...: OT 'Red', ID
+No. 123456`. If that matches your trainer card, the bot is reading the
+game correctly. If it says `holds no readable name`, it can't read this
+copy of the game: [report it](#still-stuck).
 
 ### Ultra Sun / Ultra Moon starters
 
@@ -261,25 +365,16 @@ Tuning, all under `soft_reset:` — `press_hold` (the launcher's Press
 speed), `usum_left_every` (A presses per Left tap, 1), `usum_left_hold`
 (0.1 s), `usum_receive_timeout` (180 s).
 
-## Soft-reset gift Pokémon (X/Y: Snorlax, Lapras)
+## Snorlax and Lapras in X / Y
 
-The **Soft reset** method has a **Target** sub-dropdown for hunting
-specific in-game gift / static encounters in addition to the starters.
-Each target needs its own one-time in-game setup, then runs unattended
-just like the starter hunt — L+R+Start until the target rolls shiny.
-
-> **Heads-up — Lucario is shiny-locked.** Korrina's gift Lucario at the
-> Tower of Mastery has a preset PID baked into the Mega Ring cutscene
-> script, so it CAN'T be shiny no matter how many times you reset. The
-> Lucario target has been removed from the dropdown for that reason —
-> Bulky Beedrill from Korrina's Lucarionite cutscene is the only legal
-> shiny path, and that's a different mon entirely. If you want a shiny
-> Riolu/Lucario, breed Riolus on Route 22 or hunt the Reflection Cave
-> wild Lucario instead (neither is locked).
+The **Soft reset** method has a **Soft-reset target** dropdown with two
+Pokémon besides the starters. Each needs a one-time setup in the game,
+then runs unattended: L+R+Start until the target is shiny. (Korrina's
+gift Lucario isn't offered because it is shiny-locked.)
 
 ### Target: Snorlax (Route 7 bridge)
 
-Shiny rate 1/4096 (1/683 with Shiny Charm). Wild encounter — detection
+Shiny rate 1/4096 (3/4096 with the Shiny Charm). Wild encounter — detection
 is foe-window based.
 
 **Setup (one-time):**
@@ -293,9 +388,10 @@ is foe-window based.
 
 **Launcher:**
 
-- **METHOD** → *Soft reset*
-- **TARGET** → *Snorlax*
-- **TARGET FILTER** → *Shiny only* (or use the IV/nature filters).
+- **Method** → *Soft reset*
+- **Soft-reset target** → *Snorlax*
+- **Trainer name (OT)** → your in-game name
+- **Target filter** → *Shiny only* (or one of the IV filters).
 - Press **▶ Start Bot**.
 
 The bot mashes A — the first press plays the Poké Flute, the rest
@@ -304,9 +400,8 @@ PK6 lands in the foe window it's evaluated; non-targets soft-reset.
 
 ### Target: Lapras (Route 12 Hiker)
 
-Shiny rate 1/4096 (1/683 with Shiny Charm). **Gift** Pokémon (not
-shiny-locked, unlike Korrina's Lucario) — detection is party-slot
-based, same model as starters.
+Shiny rate 1/4096. **Gift** Pokémon — detection is party-slot based,
+same model as starters.
 
 **Setup (one-time):**
 
@@ -319,9 +414,10 @@ based, same model as starters.
 
 **Launcher:**
 
-- **METHOD** → *Soft reset*
-- **TARGET** → *Lapras*
-- **TARGET FILTER** → *Shiny only* (or use the IV/nature filters).
+- **Method** → *Soft reset*
+- **Soft-reset target** → *Lapras*
+- **Trainer name (OT)** → your in-game name
+- **Target filter** → *Shiny only* (or one of the IV filters).
 - Press **▶ Start Bot**.
 
 The bot runs a fixed 6 A → 6 B sequence at 1-second intervals: A's
@@ -362,10 +458,11 @@ something hands you a Pokémon.
 
 ### Launcher setup
 
-1. **METHOD** — set to **Gift Pokémon (soft reset)**.
-2. **TARGET FILTER** — usually *Shiny only*. Any filter you set also
+1. **Method** — set to **Gift Pokémon (soft reset)**.
+2. **Trainer name (OT)** — your in-game name, exactly.
+3. **Target filter** — usually *Shiny only*. Any filter you set also
    works, and a shiny always stops it regardless of the filter.
-3. Press **▶ Start Bot**.
+4. Press **▶ Start Bot**.
 
 ### What it does
 
@@ -455,23 +552,23 @@ number of A presses will skip.
 
 - **"Your party is FULL".** Exactly what it says — box something, save
   again, restart.
-- **"No party found".** `soft_reset.trainer_name` does not match your
-  in-game OT, or `party_base` is not configured. Run Debug once.
+- **"No party found".** **Trainer name (OT)** in the launcher does not
+  match your in-game name exactly.
 - **"nothing reached the party in 180s of A presses".** The log line
   under it now says what the scan actually saw — how many owned
   Pokémon, your party size, and how many had a key that was not in the
   baseline. If that number has not moved, nothing was added: the save
-  is not in front of the giver, or Azahar is not receiving input (run
-  `scripts/test_input.py`). If a Pokémon *did* appear on screen, it is
-  not your OT — an in-game trade, or `soft_reset.trainer_name` does
-  not match your in-game OT exactly.
+  is not in front of the giver, or Azahar is not receiving input (see
+  [The bot does nothing](#the-bot-does-nothing)). If a Pokémon *did*
+  appear on screen, it is not your OT — an in-game trade, or **Trainer
+  name (OT)** does not match your in-game name exactly.
 - **A gift appears but is never evaluated.** Lower `sweep_every`. The
   cheap poll only sees a cached window around where your party was
   before the gift existed; the sweep is what finds one written outside
   it.
 - **"the gift never left the party".** The soft reset is not landing,
   so the bot stopped rather than evaluating the same Pokémon forever.
-  Check Azahar has focus.
+  See [The bot does nothing](#the-bot-does-nothing).
 - **It timed out having declined the gift.** If you set
   `gift_hold_button`, unset it. A held direction moves the cursor onto
   "No" in the Yes/No prompt. (The starter hunt's `hold_button` is
@@ -482,9 +579,14 @@ number of A presses will skip.
 Horde battles put **5 wild Pokémon** on the field at once, each rolled
 independently — so the effective shiny rate is **~5× a single
 encounter**. This mode uses **Sweet Scent** to guarantee a horde every
-time, checks all 5, and catches or flees using the exact same sequences
-as Random encounters. A horde is five wild Pokémon in one battle, not a
-different kind of battle: one *Run* press ends the whole thing.
+time, checks all 5, and runs if none is shiny. One *Run* press ends the
+whole battle.
+
+> **Set `on_target: stop` first** ([step 7](#7-when-a-shiny-appears)).
+> The game only lets you throw a ball once four of the five are beaten,
+> so the automatic catch can't work here. The bot doesn't notice: with
+> the shipped setting it keeps pressing buttons in the battle, then runs
+> from the shiny.
 
 > Previously called **Horde encounters**. The old `horde` mode name
 > still works in `config.yaml` and on the command line.
@@ -501,19 +603,19 @@ different kind of battle: one *Run* press ends the whole thing.
    **Which slot?** The shipped menu walk moves the party cursor one
    place across before selecting, so it picks the **second** slot. If
    your Sweet Scent user is in slot 1, drop the `DpadRight` — see
-   *Changing the menu walk* below.
+   *Changing the menu walk* below. (The Log's "Slot 1 MUST hold a Sweet
+   Scent user" is out of date.)
 2. **Give the lead a Smoke Ball.** This held item guarantees escape
    from wild battles regardless of Speed. Without it, fast hordes can
    sometimes refuse the run; with it, every flee succeeds.
-3. **Stand on a horde-enabled route.** Routes 1-3 have no horde tables
-   — Sweet Scent there just gives a single wild. Route 5 onwards is
-   fine. Route 7 (Skiddo / Pikachu hordes), Route 10, and Route 22
-   tend to be the most popular shiny-horde spots in X/Y.
+3. **Stand somewhere with hordes**, such as Route 5, in clear weather.
+   [Serebii lists every place](https://serebii.net/xy/hordes.shtml);
+   Routes 1 to 4 have none.
 
 ### Launcher setup
 
-1. **METHOD** — set to **Sweet Scent (hordes)**.
-2. **TARGET FILTER** — usually *Shiny only*; the bot acts on the
+1. **Method** — set to **Sweet Scent (hordes)**.
+2. **Target filter** — usually *Shiny only*; the bot acts on the
    FIRST shiny among the 5 in any horde.
 3. Press **▶ Start Bot**.
 
@@ -527,10 +629,9 @@ different kind of battle: one *Run* press ends the whole thing.
 3. Scans the foe window. A 5-mon horde drops 5 fresh PK6 records with
    new encryption keys; each is reported as its own *Recently Seen*
    row, so one battle gives you five rows of data.
-4. **Any of the 5 a shiny / target → catches it**, using the same
-   Bag → Poké Balls → throw sequence Random encounters uses. (Set
-   `on_target: stop` if you would rather it left the battle on screen
-   for you.)
+4. **Any of the 5 a shiny / target → stops** and leaves the battle on
+   screen, if you set `on_target: stop` as above. Beat the other four,
+   then catch it.
 5. **None of them a target → flees**, using the same Run touch.
 6. Loop.
 
@@ -562,25 +663,21 @@ random_encounters:
   `sweet_scent_sequence` above.
 - **Presses seem to get eaten.** Raise `sweet_scent_gap`. Being
   open-loop, this sequence has no way to notice and retry.
-- **"0 new wild" forever.** Either you're on a no-horde route (check
-  Serebii's [horde encounters list](https://www.serebii.net/xy/hordeencounters.shtml))
-  or the selected slot doesn't know Sweet Scent. The bot will keep
-  walking the menu but no horde will spawn.
+- **`no encounter for 60s (stall #1) - recovering`, over and over.** The
+  place has no hordes ([Serebii's list](https://serebii.net/xy/hordes.shtml)),
+  the weather isn't clear, or the selected slot doesn't know Sweet Scent.
 
 ## Fishing mode
 
 Hunts shiny / target Pokémon on water tiles by casting a fishing rod
-and reading the foe window. No screen / bite-cue detection — the bot
-just casts, taps A once to try the hook, and recasts on miss.
-Imperfect timing means some bites are fumbled, but the loop is
-patient and recasts are free.
+and reading the foe window. A new wild Pokémon there means a bite, and
+the bot hooks it with A at once.
 
 ### What you need in-game
 
-1. **A fishing rod in your bag.** Old Rod is given by the Fisherman
-   on Route 4 (Lumiose → Santalune); Good Rod on Route 16; Super Rod
-   in Couriway Town. The bot doesn't care which rod is registered —
-   it presses Y and uses whatever's bound.
+1. **A fishing rod in your bag.** The Old Rod comes from a Fisherman
+   on the lower floor of the Ambrette Town aquarium. Any rod works: the
+   bot presses Y and uses whatever's registered.
 2. **Register the rod to Y.** Open the **Bag** → **Key Items** → pick
    the rod → **Register**. Pressing Y in the overworld now casts it.
 3. **Stand facing fishable water.** Any pier / beach / riverbank
@@ -589,30 +686,26 @@ patient and recasts are free.
 
 ### Launcher setup
 
-1. **METHOD** — set to **Fishing**.
-2. **TARGET FILTER** — pick the criteria for the hit (usually
+1. **Method** — set to **Fishing**.
+2. **Target filter** — pick the criteria for the hit (usually
    *Shiny only*).
 3. Press **▶ Start Bot**.
 
 ### What it does each iteration
 
-1. Press **Y** — casts the registered rod.
-2. **Poll the foe window** every 0.2s for up to the slider's
-   timeout (default **5.0s**). A fresh PK6 in the foe window
-   coincides with the "!" appearing above the player's head — i.e.
-   the bite cue.
-3. **Bite detected → press A immediately** to hook (the press is
-   guaranteed to land inside the bite window since we just detected
-   the start of it). Battle starts.
-4. Main loop scans, reports the wild to Recently Seen, evaluates
-   against the target. Hit → stop + alert + `.pk6` saved to
-   `targets/`. Miss → flee (Smoke Ball recommended) and recast.
-5. **Polling timed out → no bite this cast** → 1s breather, recast.
+1. Presses **Y** to cast the registered rod.
+2. Checks the foe window every 0.02 s (`fish_poll_gap`) for up to 4 s
+   (`fish_cast_settle`). A new wild record there is the bite.
+3. **Bite → presses A immediately** to hook it. The battle starts.
+4. Reports the wild to Recently seen and checks it against the target. A
+   shiny is handled as in [step 7](#7-when-a-shiny-appears); anything
+   else is run from, and the bot casts again.
+5. **No bite** → presses B to clear the text and casts again.
 
 ### Best setup for shiny hunting
 
 For maximum hits-per-hour and to take advantage of **chain fishing**
-(stacking shiny odds across consecutive same-species hooks), set up
+(stacking shiny odds across consecutive hooks), set up
 your party and location like this:
 
 **1. Put a Suction Cups or Sticky Hold Pokémon in slot 1.**
@@ -625,7 +718,6 @@ your party lead. Easy choices in X/Y:
 | Suction Cups | **Octillery** (Remoraid evolves at Lv 25) | Fish Remoraid on Route 8 / Ambrette / Cyllage with Old/Good Rod |
 | Suction Cups | Cradily | Revive from Root Fossil → Ambrette Fossil Lab |
 | Sticky Hold | **Muk** (Grimer evolves at Lv 38) | Grimer in some Friend Safaris |
-| Sticky Hold | Garbodor (Trubbish at Lv 36) | Route 8 / Hidden Grottos |
 | Sticky Hold | Gastrodon | Shellos on Route 8 / Ambrette / Sea Spirit's Den |
 
 Octillery is the most accessible — fish a Remoraid on the same route
@@ -634,8 +726,7 @@ you intend to bot, level it once, done.
 **2. Give the lead a Smoke Ball as a held item.**
 
 Smoke Ball makes every flee 100% successful regardless of Speed —
-critical because the bot flees every non-target wild, and a failed
-flee breaks the chain.
+the bot runs from every non-target wild.
 
 **3. Pick a known shiny-hunt spot.**
 
@@ -645,47 +736,37 @@ Some of the best in X/Y:
 - **Route 22** (any rod) — early-access; Goldeen, Magikarp, Poliwag
 - **Sea Spirit's Den** (Super Rod) — Lapras spawns (after the gift one)
 
-Save in front of the water tile so a crash / disconnect won't lose
-your chain progress.
+Save in front of the water tile. A crash ends the chain, but you start
+again from the same spot.
 
 **4. Chain fishing — the actual mechanic.**
 
-Each consecutive **successful hook of the same species** at the
-**same spot** raises the shiny rate. The chain caps around **chain
-20**, where the rate is roughly **1/100** (≈ 41× base). The chain
-breaks if you:
+Each consecutive **successful hook** at the **same spot** raises the
+shiny rate; most guides say the species doesn't matter. The chain caps
+around **chain 20**, where the rate is roughly **1/100** (≈ 41× base).
+The chain breaks if you:
 
 - **Miss a bite** — the "!" appeared but no A press landed in time.
   The bot's `"!"`-detect → instant A means this should be near-zero.
 - **Move tiles** — don't walk during the hunt. The bot only presses
   Y / A, so it can't break this on its own.
-- **Hook a different species** — if you're after a shiny Dragalge
-  and a Skrelp bites, the chain resets. Use the `species:` filter
-  in your target so the bot stops only on the right species; flees
-  on the others still hold the chain.
-- **"Not even a nibble"** — no fish bit at all. Some sources say
-  this DOESN'T break the chain (since no encounter happened); others
-  say it does. Conservative: assume it does and pick a high-bite-
-  rate spot.
+- **"Not even a nibble"** — no fish bit at all. This is why the bite
+  rate above matters.
 
-The bot keeps chains alive across flees because it never moves and
-the `"!"` poll means a detected bite always gets the hook — exactly
-the conditions chain fishing needs.
+Running from the battle keeps the chain, and the bot never moves
+between casts.
 
 ### Troubleshooting
 
 - **Bot casts but never hooks.** Your rod's bite delay is longer
-  than the default 5 s timeout. Raise
+  than the default 4 s timeout. Raise
   `random_encounters.fish_cast_settle` in `config.yaml` to 7-8
   (Super Rod sometimes needs that).
 - **Y opens the bag instead of casting.** The rod isn't registered.
   Bag → Key Items → rod → Register.
-- **"0 new wild" forever.** You're not facing fishable water, so
+- **`no encounter for 60s` over and over.** You're not facing water, so
   the cast animation never plays — Y just bounces. Walk to a tile
   that lets you cast (Couriway dock, any beach, river edge).
-- **Chain seems to reset randomly.** Lower your `flee_delay` slider
-  a touch so the flee fires before the chain timer expires, or
-  raise it if you're seeing failed runs.
 
 ## Rock Smash mode
 
@@ -780,9 +861,9 @@ anyway.
   look at what is in front of you — that exact spot is what every
   attempt gets.
 - **"the save did not come back within 60s".** L+R+Start never
-  landed, usually because Azahar was not focused, or the title is
-  waiting on something A does not answer. Check the log for the
-  reset line.
+  landed (see [The bot does nothing](#the-bot-does-nothing)), the title
+  is waiting on something A does not answer, or the bot has the wrong
+  trainer name ([step 3](#3-x-and-y-enter-your-trainer-name)).
 - **Azahar falls over during a reset.** Raise
   `random_encounters.reset_cooldown` (default 0) to put a gap between
   relaunches, and `reset_grace` (default 4.0) to give it longer
@@ -819,7 +900,7 @@ out, and reset unless it is a **shiny Noibat**.
 
 ### Launcher setup
 
-1. **METHOD** — **Noibat (shaking spot)**.
+1. **Method** — **Noibat (shaking spot)**.
 2. **Shaking spot direction** — which way the spot is from where you
    saved: Up, Right, Down or Left.
 3. Press **▶ Start Bot**.
@@ -886,49 +967,19 @@ tells you whether 714 is right.
 - **Keep Azahar visible** (not minimised). The bot uses
   `PostMessage` so focus isn't strictly required, but Qt occasionally
   drops messages to fully hidden windows. A small visible window is
-  fine — you can keep doing other things on top of it.
+  fine. In X/Y, keep other windows off its lower screen: RUN and the
+  balls are clicked with your real mouse pointer.
 - **Disable in-game animations you don't need.** *Options → Battle
   Effects → Off* shaves a few seconds off battles in encounter mode.
   Doesn't affect starter sequence.
 - **Plug in your laptop / disable sleep.** A multi-hour shiny hunt
   shouldn't be interrupted by power management.
-- **Watch the Log tab on the first iteration.** It'll show the
-  per-event trace (`candidate`, `offset_scan`, `read_failure`, etc.)
-  so you can see exactly when the bot is reading slot 0 and what's
-  in it. If `candidate` events never appear, the bot's reads are
-  failing — check the offset state.
-
-## Troubleshooting
-
-### "No party seen yet" after several resets
-
-You probably didn't paste the offsets into `config.yaml`. Re-run
-**Find Offsets** and double-check that the `party_base` line in the
-config has a real hex value (not `0x0`).
-
-### Cursor lands on wrong starter
-
-Two common causes:
-
-- **Save position is wrong.** Verify you're one tile south of the
-  table, facing north.
-- **Dialogue speed is set to slow.** *Options → Text Speed* should
-  be *Fast*. The bot's mash count assumes Fast text.
-
-### Azahar hangs at "Launching…"
-
-Check `Use GDB stub` is unchecked in *Emulation → Configure → Debug*
-and that `LLE Applets` is off in *Emulation → Configure → System*.
-With either of those on, the emulator deadlocks before booting.
-
-### Bot keeps fleeing instead of catching
-
-That's encounter mode, not soft-reset mode — make sure the **METHOD**
-dropdown says *Starters*, not *Wild encounter*.
+- **Watch the Log tab for the first few encounters or attempts.** An
+  `→ encounter` or `→ candidate` line for each one means the bot is
+  reading the game.
 
 ## Resuming after a crash
 
-Saved your hunt count somewhere visible? The bot doesn't persist
-state — every run starts at attempt 1. The `Recently Seen` table
-also clears on relaunch. If you want to keep historical data, copy
-it out of the launcher's log before closing.
+Your phase, totals and best SV / IVs are kept in `.pokebot_stats.json`,
+and what the bot did is in `logs/`. Attempt numbers and the **Recently
+seen** table start again with each run.

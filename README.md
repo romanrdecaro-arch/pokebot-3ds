@@ -15,6 +15,12 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-465070?style=for-the-badge"></a>
 </p>
 
+> **New here?** Follow the [step-by-step tutorial](docs/TUTORIAL.md),
+> from installing to a running shiny hunt.
+>
+> **Bot just stands there?** Look up what your log says under
+> [The bot does nothing](docs/TUTORIAL.md#the-bot-does-nothing).
+
 pokebot-3ds reads game memory directly over Azahar's UDP RPC, decrypts
 and parses PK6/PK7 records (shininess, IVs, nature, ability, moves),
 and drives the game with simulated input. Shiny hits are saved as
@@ -41,20 +47,25 @@ the bot.** Measured footprint of the bot itself:
 
 ### Software
 
-- **OS** — Windows 10/11 (64-bit) is the fully supported target: input
-  goes through `PostMessage`, so Azahar does **not** need to be the
-  focused window and you can keep using your PC while it hunts.
-  macOS and Linux work, but fall back to global key injection, which
-  means Azahar must stay focused.
+- **OS** — Windows 10/11 (64-bit) is the fully supported target. Keys go
+  through `PostMessage`, so Azahar does **not** need to be the focused
+  window. X/Y hunts also click Azahar's touch screen (RUN, BAG, the ball)
+  with your real mouse pointer: it jumps there and back in every battle,
+  and no other window may cover that screen.
+  macOS and Linux fall back to global key injection, which means Azahar
+  must stay focused, and those touches don't work there.
 - **Python 3.10 or newer.** CI tests 3.10 and 3.12.
 - **Tk** for the GUI launcher — bundled with the python.org installers;
   on Debian/Ubuntu `sudo apt install python3-tk`.
 - **Azahar**, with:
-  - *Emulation → Configure → **Debug** → Enable RPC server* — **on**
-    (off by default; if the box is greyed out, close the running game
-    first)
-  - *Emulation → Configure → Debug → Use GDB stub* — **off**; it
-    hijacks the same channel and the bot's requests get ignored
+  - *Emulation → Configure… → General → **Debug** → Enable RPC server* —
+    **on** (off by default; if the box is greyed out, close the running
+    game first)
+  - *Enable GDB Stub*, on the same tab — **off**
+  - *Emulation → Configure… → Controls → **Input*** — a profile that uses
+    the **keyboard**. The bot presses keyboard keys, which a controller
+    profile ignores ([how to make one](docs/TUTORIAL.md#2-set-up-azahar))
+  - started normally, not as administrator
 - **Dependencies install themselves** on first launch: `pynput` (input)
   and `PyYAML` (config). `Pillow` is optional — without it the launcher
   falls back to a drawn logo.
@@ -85,10 +96,12 @@ second machine.
 
 ## Quick start
 
-1. **Install [Azahar](https://github.com/azahar-emu/azahar)** and load
-   your Gen 6/7 game. Tick *Emulation → Configure → **Debug** → Enable
-   RPC server* — it is **off by default**, and leaving it off is the
-   single most common reason the launcher reports no emulator.
+The [tutorial](docs/TUTORIAL.md) covers each step in detail.
+
+1. **Install [Azahar](https://github.com/azahar-emu/azahar).** With no
+   game running, tick *Emulation → Configure… → General → **Debug** →
+   Enable RPC server* (it is **off by default**) and pick a keyboard
+   profile under *Controls → Input*. Then load your Gen 6/7 game.
 
 2. **Get pokebot-3ds.** Either grab the
    [latest build](https://github.com/romanrdecaro-arch/pokebot-3ds/releases/latest/download/pokebot-3ds.zip)
@@ -99,16 +112,16 @@ second machine.
 
 3. **Launch the GUI:**
    - **Windows:** double-click `pokebot-3ds.bat`
-   - **macOS / Linux:** `python launcher.py`
+   - **macOS / Linux:** `python3 launcher.py`
 
    Python 3.10+ recommended; the launcher auto-installs missing deps.
 
-4. **Pick a mode and start.** Offsets for **Pokémon X/Y** ship in
-   [config.yaml](config.yaml) — nothing to find. Other Gen 6/7 titles
-   use the same wired offsets (see [Status](#status)).
+4. **X/Y: enter your trainer name** in [config.yaml](config.yaml), after
+   `trainer_name:`. The bot finds your party by it.
 
-For a full first-time walkthrough including soft-resetting starters,
-see **[docs/TUTORIAL.md](docs/TUTORIAL.md)**.
+5. **Stand in tall grass, pick a Method and press Start.** *Method* starts
+   on *Manual control*, which presses nothing. The memory addresses ship
+   with the bot, so there is nothing to find.
 
 ## Updating
 
@@ -129,7 +142,7 @@ verifies its published SHA-256, and copies it over.
 
 | Kept | Why |
 |---|---|
-| `config.yaml` | your offsets, timings and target rules |
+| `config.yaml` | your trainer name, offsets, timings and target rules |
 | `targets/` | every `.pk6` you have caught |
 | `logs/` | encounter history |
 | `.pokebot_stats*.json` | phase and lifetime counters |
@@ -145,9 +158,8 @@ overwritten; commit or discard them and update again.
 
 ## Features
 
-- **Nine bot modes** — `observe`, `encounter`, `sweet_scent`,
-  `fishing`, `rock_smash`, `soft_reset`, `gifts`, `noibat`,
-  `livehex` (see [Modes](#modes))
+- **Bot modes** for wild encounters, hordes, fishing, Rock Smash,
+  starters, gifts, static Pokémon, eggs and more (see [Modes](#modes))
 - **Target system** — filter by shininess, IVs, nature, gender,
   species, or ability; combine rules with AND/OR
 - **PKHeX-compatible export** — every shiny / target hit is saved as
@@ -182,21 +194,22 @@ Detection is built on PKMN-NTR's published RAM map, but uses
 content-based scanning (checksum-valid PK6 in the `WildOffset1` /
 `PartyOffset` regions) rather than fixed pointer chains — so it's
 robust to Azahar's address relocation. **Pokémon Y has been verified
-end-to-end on Azahar**; other Gen 6/7 titles share the same code path
-with their published offsets but haven't been user-tested yet.
+end-to-end on Azahar**, and the random-encounter hunt has run for
+thousands of battles on Sun and Ultra Sun. All of that was on games with
+no update installed.
 
 Legend: ✅ verified live · 🟡 wired, not yet user-tested · ⬜ planned
 
 | Capability | X / Y | OR / AS | S / M | US / UM |
 |---|:---:|:---:|:---:|:---:|
-| Live wild detection (species · PID · IVs · nature · ability) | ✅ | ✅¹ | 🟡² | 🟡² |
-| Shiny detection (PSV vs player TSV) | ✅ | 🟡 | 🟡 | 🟡 |
-| Random-encounter shiny hunt (walk → flee → stop on shiny) | ✅ | —¹ | —² | —² |
+| Live wild detection (species · PID · IVs · nature · ability) | ✅ | ✅¹ | ✅ | ✅ |
+| Shiny detection (PSV vs player TSV) | ✅ | 🟡 | ✅ | ✅ |
+| Random-encounter shiny hunt (walk → flee → catch or stop on shiny) | ✅ | —¹ | ✅ | ✅ |
 | Sweet Scent hordes (5× multi-mon eval per battle) | ✅ | —¹ | — | — |
 | Rock Smash hunt (A at the rock → soft-reset per attempt) | 🟡 | —¹ | — | — |
-| Manual / observe (read-only, no inputs) | ✅ | 🟡 | 🟡² | 🟡² |
-| Live party read (Recently Seen + Party strip) | ✅ | ✅ | 🟡² | 🟡² |
-| Soft-reset (starters · gifts · legendaries) | ✅ | 🟡¹ | —² | 🟡² starters |
+| Manual / observe (read-only, no inputs) | ✅ | 🟡 | 🟡 | 🟡 |
+| Live party read (Recently Seen + Party strip) | ✅ | ✅ | 🟡 | ✅ |
+| Soft-reset (starters · gifts · legendaries) | ✅ | 🟡¹ | — | ✅² |
 | `.pk6` / `.pk7` export of hit targets | ✅ | ✅ | ✅ | ✅ |
 | Persistent Phase / Total / best SV / best IVs | ✅ | ✅ | ✅ | ✅ |
 | PKHeX LiveHeX bridge (box / trainer editing) | ✅ | 🟡 | ⬜³ | ⬜³ |
@@ -204,17 +217,15 @@ Legend: ✅ verified live · 🟡 wired, not yet user-tested · ⬜ planned
 ¹ OR/AS shares X/Y's `WildOffset1 = 0x08800000`, confirmed on a
 live Omega Ruby run (a wild Reshiram found at `0x08803F50`). By
 request OR/AS offers one mode, the static-encounter soft reset: spam
-A → shiny stops all input, anything else resets. ² S/M and US/UM offer Manual mode, and US/UM a starter
-soft reset (spam A + tap Left → shiny stops all input). The
-party is read from the save block (PKHeX-Plugins' trainer block +
-`0xCC`), wilds and SOS allies from windows over PKMN-NTR's
-`WildOffset1-4`. Real-hardware addresses, not yet confirmed on
-Azahar. ³ The
-NTR↔Azahar LiveHeX bridge is implemented for Gen 6; Gen 7 untested.
+A → shiny stops all input, anything else resets. ² Starters, Poipole and
+the Ultra Beast grass hunt have run live; the other Ultra Sun / Ultra
+Moon resets haven't been confirmed yet. ³ The NTR↔Azahar LiveHeX bridge
+is implemented for Gen 6; Gen 7 untested.
 
-**Good to run today:** Pokémon X/Y random-encounter and Sweet Scent horde shiny
-hunting, plus soft-resetting any of the three X/Y starters (Chespin /
-Fennekin / Froakie).
+**Good to run today:** random encounters in X/Y, Sun/Moon and Ultra
+Sun/Ultra Moon; Sweet Scent hordes in X/Y, with
+[`on_target: stop`](#auto-catching); and the starters in X/Y and Ultra
+Sun/Ultra Moon.
 
 ## Modes
 
@@ -235,57 +246,44 @@ Fennekin / Froakie).
 | `static_step` | `static_encounter` for a battle that starts on a step (USUM Ultra Space Wilds legendaries / Ultra Beasts): saved one step short, pushes `static_step` once the field is back |
 | `gen7_breed` | USUM: facing the Nursery lady, predicts each egg from the egg seed (Masuda and/or Shiny Charm), declines until the shiny one, accepts it and stops for you to save. Not yet tried live |
 
+The launcher's **Method** list shows what your game supports, including a
+few Ultra Sun / Ultra Moon hunts that aren't in this table.
+
 ## Auto-catching
 
-In `encounter`, `sweet_scent`, `fishing` and `rock_smash` modes the
-bot no longer just stops when it
-finds a shiny — it catches it and keeps hunting. The sequence is the
-same three touches you would make yourself:
+When a hunt for wild Pokémon finds a shiny, it tries to catch it and then
+carries on hunting. To catch it yourself instead, set
+`random_encounters.on_target: stop`: the bot stops and leaves the battle
+open. The Pokémon's `.pk6` / `.pk7` is saved to `targets/` before any ball
+is thrown.
 
-**BAG → POKÉ BALLS → first slot in the pocket → A**, then a burst of
-`B` presses to blast through "Gotcha!", the Pokédex entry and the
-nickname prompt. (Touching the ball only selects it; the `A` is what
-actually throws it.)
+**X/Y.** The bot touches **BAG → POKÉ BALLS → the first ball in the
+pocket**, presses `A` to throw it and `B` to clear the text. As shipped it
+throws **one** ball, assumes that worked and goes back to walking
+(`catch_confirm: false`). That is fine with a Master Ball in the first
+slot. Any other ball can fail, and after 60 seconds without a new
+encounter (`stuck_timeout`) the bot **runs from the shiny**. Without a
+Master Ball, use `on_target: stop`, or set all of these:
 
-**Fleeing is fast, with a watchdog.** The flee sequence was tuned
-against a 100% emulator and cost 12.7 s per encounter; Azahar runs this
-hunt around 600%, where the same animations take about a sixth of that.
-It is now ~4.8 s. Trimming that far risks the RUN touch landing before
-the menu is drawn, which strands the bot in a battle it cannot see — so
-`stuck_timeout` (default 60 s with no new encounter) re-sends the whole
-flee sequence. Stalls are counted in the log so you can tell whether
-your timings are too tight.
+- `catch_confirm: true` — look for the catch in your party after each
+  throw, and try up to `catch_attempts` (5) balls;
+- `on_catch_fail: stop` — leave the battle open if none worked. The
+  default, `resume`, runs from it;
+- and keep a party slot free: a catch that goes to a PC box can't be
+  confirmed.
 
-**A catch never ends the hunt.** With `catch_confirm: false`
-(the shipped default) the bot throws, clears the text and goes straight
-back to walking without reading the party at all — verification only
-earns its keep when a ball can break out, and a Master Ball cannot.
-If something really did go wrong, `stuck_timeout` notices within a
-minute and fires the flee sequence. Turn `catch_confirm` on if you hunt
-with balls that can fail; then an unverifiable catch (a full party
-sends it to a PC box) resumes anyway unless you set
-`on_catch_fail: stop`. Either way the `.pk6` is exported *before* the
-ball is thrown, so the record survives regardless.
+**Hordes.** The game only lets you throw a ball once four of the five are
+beaten, so the automatic catch can't work there. Use `on_target: stop`
+for Sweet Scent.
 
-**Movement never stops for a battle.** A wild encounter used to be ~12
-seconds of the bot standing still; those waits are now spent walking,
-so the player is already back in the grass the instant the battle
-releases. Movement stops the moment a shiny is found — from then on
-nothing is nudging the battle-menu cursor while the catch runs.
+**Sun/Moon and Ultra Sun/Ultra Moon.** The bot throws the ball on the `Y`
+button, up to 25 times, and stops with the battle open if none works.
 
-Put the ball you want thrown in that first slot. A Master Ball catches
-on the first attempt every time; anything else can break out, so the
-sequence repeats (up to `catch_attempts`, default 5) until the catch is
-**confirmed in your party** — read from game memory, not assumed from
-timing. `B` is tapped throughout to clear "Gotcha!", the Pokédex entry
-and the nickname prompt.
+**Running away.** In X/Y the bot reads from memory when the battle menu is
+up, clicks RUN and waits for the battle to end, at any emulation speed. If
+`stuck_timeout` passes with no new encounter it tries to run again, and
+counts the stall in the log.
 
-If the catch cannot be confirmed, the bot **stops with the battle still
-open** rather than walking away from a shiny. It also stops immediately
-if touch input isn't reaching Azahar, instead of throwing five balls at
-a window that receives nothing.
-
-Set `random_encounters.on_target: stop` to go back to the old behaviour.
 Touch points are fractions of the 3DS touch screen (`bag_local`,
 `balls_local`, `ball_local`), so they stay correct at any window size.
 

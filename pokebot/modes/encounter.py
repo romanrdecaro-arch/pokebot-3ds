@@ -32,9 +32,10 @@ from ..citra_rpc import RPCError
 from ..games import DEFAULT_OT_NAME
 from ..pk6_export import ensure_targets_dir
 from ..xy_battle import BUSY, MENU, NONE, battle_state
+from ..xy_starter_screen import module_base
 from . import (catch, fishing_loop, foe_watch, game_reset,
                rock_smash_loop)
-from .observe import (scan_nonparty, get_party,
+from .observe import (NO_BATTLE_HINT, scan_nonparty, get_party, _first_party,
                        broadcast_party, _report_encounter,
                        _level_from_exp)
 
@@ -42,6 +43,11 @@ log = logging.getLogger(__name__)
 
 _BTN = {"horizontal": ("DpadLeft", "DpadRight"),
         "vertical":   ("DpadUp", "DpadDown")}
+
+#: Between searches for a party that was not found. One reads up to
+#: 15 MB and can outlast the stall watchdog, so searching before every
+#: step meant never taking one.
+_PARTY_RETRY_S = 300.0
 
 
 def _alert(ctx, pkm, addr: int, count: int,
@@ -319,7 +325,8 @@ def _flee_watching_ram(ctx, layout, run_local, override,
     B clears text until the command menu is drawn, RUN is touched, and
     the flee is over when the battle module lets go. A failed escape
     brings the menu back, and RUN is touched again. Works at any
-    emulator speed. False if the battle never ended within ``timeout``.
+    emulator speed. False if the battle never ended within ``timeout``,
+    or this copy of the game cannot be read at all.
     """
     started = time.monotonic()
     deadline = started + timeout
@@ -329,6 +336,8 @@ def _flee_watching_ram(ctx, layout, run_local, override,
     while not ctx.should_stop() and time.monotonic() < deadline:
         try:
             state = battle_state(ctx.rpc)
+            field = (module_base(ctx.rpc, b"DllField")
+                     if state == NONE else None)
         except (RPCError, OSError):
             state = BUSY                      # one dropped read
         if state == NONE:
@@ -338,6 +347,10 @@ def _flee_watching_ram(ctx, layout, run_local, override,
                 return True
             # the wild is in RAM before the battle starts running
             if time.monotonic() > start_by:
+                if field is None:             # not in the overworld either
+                    log.warning("  flee: cannot read battles in this copy "
+                                "of the game (is an update installed?)")
+                    return False
                 log.info("  flee: no battle started; nothing to flee")
                 return True
             ctx._stop_evt.wait(0.05)
@@ -512,7 +525,9 @@ def run(ctx) -> None:
 
     # Read + show the party up front so the strip is populated the
     # moment the hunt starts.
-    party_keys = _refresh_party(ctx, party_base, party_stride, player_ot)
+    party, player_ot = _first_party(ctx, party_base, party_stride, player_ot)
+    party_keys = broadcast_party(ctx, party)
+    party_due = time.monotonic() + _PARTY_RETRY_S
 
     # Baseline: pre-existing non-party PK6 (stale pre-bot wild +
     # player's battle copy) are NOT new encounters.
@@ -590,12 +605,17 @@ def run(ctx) -> None:
         # Re-read the party every loop (cheap once the window is
         # cached); broadcast only when it changes, so the strip
         # updates the moment a battle ends / a catch happens.
-        party_keys = _refresh_party(ctx, party_base, party_stride,
-                                    player_ot) or party_keys
+        if getattr(ctx, "_party_win", None) or time.monotonic() >= party_due:
+            party_keys = _refresh_party(ctx, party_base, party_stride,
+                                        player_ot) or party_keys
+            party_due = time.monotonic() + _PARTY_RETRY_S
 
+        # An owned record is the player's own battle copy, or a trainer's:
+        # a wild has no OT until it is caught.
         cands = scan_nonparty(ctx, foe_base, foe_len, party_keys)
         new = [(addr, p) for addr, p in cands
-               if p.encryption_key not in seen]
+               if p.encryption_key not in seen
+               and not getattr(p, "ot_name", "")]
 
         if new:
             # Horde-aware: a horde battle drops 5 unseen non-party
@@ -783,7 +803,7 @@ def run(ctx) -> None:
             stalls += 1
             log.warning(
                 f"  no encounter for {flee_plan.stuck_timeout:.0f}s "
-                f"(stall #{stalls}) - recovering")
+                f"(stall #{stalls}) - recovering. {NO_BATTLE_HINT}")
             if not dry:
                 if no_target_action == "soft_reset":
                     # Same situation as an encounter with nothing in

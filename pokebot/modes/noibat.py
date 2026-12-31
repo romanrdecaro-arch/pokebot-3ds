@@ -41,8 +41,8 @@ from ..games import DEFAULT_OT_NAME
 from ..pk6_export import ensure_targets_dir, save_target_pk6
 from . import catch
 from .game_reset import ResetPlan, soft_reset_and_wait
-from .observe import (broadcast_party, get_party, read_pk6_at,
-                      scan_nonparty)
+from .observe import (_first_party, broadcast_party, get_party,
+                      read_pk6_at, scan_nonparty)
 
 log = logging.getLogger(__name__)
 
@@ -219,6 +219,9 @@ def run(ctx) -> None:
     log.info(f"  input driver: {diag}")
     if diag.get("dry_run"):
         log.warning("  input DRY-RUN — nothing will be pressed.")
+
+    # Every reset below waits for the party under this name.
+    player_ot = _first_party(ctx, party_base, party_stride, player_ot)[1]
 
     def party_keys() -> set:
         party = get_party(ctx, party_base, party_stride, player_ot)

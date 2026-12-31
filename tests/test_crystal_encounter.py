@@ -10,6 +10,9 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
@@ -111,6 +114,64 @@ def test_false_positive_rate_is_tolerable() -> None:
     windows = (ce._ENEMY_REGION_HI - ce._ENEMY_REGION_LO) - 1
     rate = windows * 8 / 65536
     assert 1 / 400 < rate < 1 / 100, f"one stop per {1 / rate:.0f} encounters"
+
+
+class Game:
+    """The overworld and its battles, on their own clock. Every ``grass``
+    steps bring a wild; the first ``fails`` escapes do not work."""
+
+    def __init__(self, fails=0, in_battle=False, grass=5):
+        self.fails, self.mode, self.grass = fails, int(in_battle), grass
+        self.now, self.steps = 0.0, 0
+        self.pressed = ["B"] if in_battle else []
+
+    def wait(self, seconds):
+        self.now += seconds
+
+    def tap(self, button, hold_s):
+        self.now += hold_s
+        if not self.mode:
+            self.steps += 1
+            self.mode, self.pressed = int(self.steps % self.grass == 0), []
+            return
+        self.pressed.append(button)
+        if button == "A" and len(self.pressed) > 1:   # the first clears text
+            assert self.pressed[-3:-1] == ["DpadDown", "DpadRight"], (
+                "an A with the menu up and the cursor on FIGHT attacks")
+            self.mode = int(self.fails > 0)
+            self.fails -= 1
+
+
+def hunt(monkeypatch, game, steps):
+    """The real loop, until ``steps`` steps or ten minutes."""
+    import pokebot.platform_utils as pu
+    monkeypatch.setattr(pu, "focus_azahar", lambda: True)
+    monkeypatch.setattr(
+        ce, "time", SimpleNamespace(monotonic=lambda: game.now), raising=False)
+    monkeypatch.setattr(ce, "CrystalSession", lambda *a: SimpleNamespace(
+        ensure_base=lambda: 0x08A2FFAC, battle_mode=lambda: game.mode,
+        enemy=lambda: None, _read=lambda addr, size: b""))
+    ce.run(SimpleNamespace(
+        rpc=None, config={}, input=game, _stop_evt=game,
+        dashboard=SimpleNamespace(broadcast=lambda *a, **k: None),
+        should_stop=lambda: game.steps >= steps or game.now > 600))
+
+
+@pytest.mark.parametrize("fails, in_battle", [(1, False), (0, True)])
+def test_a_battle_does_not_end_the_hunt(monkeypatch, fails, in_battle) -> None:
+    """RUN was tried once, and only in a battle the bot saw begin. After
+    "Can't escape!", or when it was started in one, it stood there for
+    good, pressing nothing and saying nothing."""
+    game = Game(fails, in_battle)
+    hunt(monkeypatch, game, steps=20)
+    assert game.steps == 20
+
+
+def test_steps_without_a_battle_say_what_to_check(monkeypatch, caplog) -> None:
+    hunt(monkeypatch, Game(grass=150), steps=400)
+    assert "no battle" not in caplog.text
+    hunt(monkeypatch, Game(grass=1000), steps=400)
+    assert caplog.text.count("no battle") == 2
 
 
 def test_flee_sequence_is_down_right_a() -> None:
